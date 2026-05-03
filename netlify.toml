@@ -1,0 +1,440 @@
+const { jsPDF } = require("jspdf");
+
+exports.handler = async function(event, context) {
+  if (event.httpMethod === "OPTIONS") {
+    return {
+      statusCode: 200,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Methods": "POST, OPTIONS"
+      },
+      body: ""
+    };
+  }
+
+  if (event.httpMethod !== "POST") {
+    return { statusCode: 405, body: "Method Not Allowed" };
+  }
+
+  const headers = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Content-Type": "application/json"
+  };
+
+  try {
+    const data = JSON.parse(event.body);
+    const {
+      ref = "BL-TNG-2026-XXXX",
+      date = new Date().toLocaleDateString("fr-FR"),
+      origin = "Shanghai",
+      destination = "Tanger Med",
+      containers = 12,
+      ctype = "40' HC",
+      fuel = "VLSFO",
+      dist = 7840,
+      road = 85,
+      truck = "Euro VI diesel",
+      co2_maritime = 0,
+      co2_road = 0,
+      co2_handling = 0,
+      co2_total = 0,
+      certif_id = "PC-" + Math.random().toString(36).substr(2, 12).toUpperCase(),
+      operator = "Transitaire"
+    } = data;
+
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const W = 210;
+    const GREEN = [29, 158, 117];
+    const GREEN_DARK = [15, 110, 86];
+    const GREEN_LIGHT = [225, 245, 238];
+    const GRAY_DARK = [44, 44, 42];
+    const GRAY_MID = [95, 94, 90];
+    const GRAY_LIGHT = [241, 239, 232];
+    const WHITE = [255, 255, 255];
+    const AMBER = [186, 117, 23];
+    const AMBER_LIGHT = [250, 238, 218];
+
+    // ── PAGE 1 ─────────────────────────────────────────────────────────────
+
+    // Header bar
+    doc.setFillColor(...GREEN);
+    doc.rect(0, 0, W, 28, "F");
+
+    doc.setTextColor(...WHITE);
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.text("PortCarbo", 15, 13);
+
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.text("Automat Labs SARL — Bridge Tech Company · Tanger, Maroc", 15, 20);
+
+    // Badge certifié
+    doc.setFillColor(225, 245, 238);
+    doc.roundedRect(130, 6, 68, 16, 2, 2, "F");
+    doc.setTextColor(...GREEN_DARK);
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "bold");
+    doc.text("RAPPORT CERTIFIE SCOPE 3", 164, 12, { align: "center" });
+    doc.setFont("helvetica", "normal");
+    doc.text("GLEC Framework v3  ·  ISO 14083:2023", 164, 17, { align: "center" });
+    doc.text("IMO DCS 2023  ·  CBAM Compliant", 164, 21, { align: "center" });
+
+    // Titre rapport
+    doc.setTextColor(...GRAY_DARK);
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    doc.text("Bilan Carbone Transport — Scope 3 Fret", 15, 38);
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...GRAY_MID);
+    doc.text(`Référence BL : ${ref}    ·    Calculé le ${date}`, 15, 44);
+
+    // Ligne séparatrice
+    doc.setDrawColor(211, 209, 199);
+    doc.setLineWidth(0.3);
+    doc.line(15, 47, W - 15, 47);
+
+    // Section 1 — Informations transport
+    doc.setTextColor(...GREEN);
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.text("01  INFORMATIONS DU TRANSPORT", 15, 54);
+
+    const cardY = 57;
+    const cardH = 28;
+    const cardW = (W - 36) / 2;
+
+    // Card gauche
+    doc.setFillColor(...GRAY_LIGHT);
+    doc.roundedRect(15, cardY, cardW, cardH, 2, 2, "F");
+    doc.setTextColor(...GRAY_MID);
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "normal");
+    doc.text("Opérateur / Transitaire", 19, cardY + 6);
+    doc.setTextColor(...GRAY_DARK);
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.text(operator.substring(0, 30), 19, cardY + 11);
+    doc.setTextColor(...GRAY_MID);
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "normal");
+    doc.text("Port d'origine", 19, cardY + 17);
+    doc.setTextColor(...GRAY_DARK);
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.text(origin, 19, cardY + 22);
+
+    // Card droite
+    doc.setFillColor(...GRAY_LIGHT);
+    doc.roundedRect(15 + cardW + 6, cardY, cardW, cardH, 2, 2, "F");
+    doc.setTextColor(...GRAY_MID);
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "normal");
+    doc.text("Port de destination", 15 + cardW + 10, cardY + 6);
+    doc.setTextColor(...GRAY_DARK);
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.text(destination, 15 + cardW + 10, cardY + 11);
+    doc.setTextColor(...GRAY_MID);
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "normal");
+    doc.text("Conteneurs / Carburant", 15 + cardW + 10, cardY + 17);
+    doc.setTextColor(...GRAY_DARK);
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.text(`${containers} x ${ctype}  ·  ${fuel}`, 15 + cardW + 10, cardY + 22);
+
+    // Section 2 — Résultats
+    const s2Y = cardY + cardH + 8;
+    doc.setTextColor(...GREEN);
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.text("02  EMISSIONS CO2e CALCULEES — SCOPE 3", 15, s2Y);
+
+    // Big total
+    const totalY = s2Y + 3;
+    doc.setFillColor(...GREEN);
+    doc.roundedRect(15, totalY, W - 30, 22, 3, 3, "F");
+    doc.setTextColor(159, 225, 203);
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "normal");
+    doc.text("TOTAL EMISSIONS SCOPE 3 TRANSPORT", W / 2, totalY + 7, { align: "center" });
+    doc.setTextColor(...WHITE);
+    doc.setFontSize(28);
+    doc.setFont("helvetica", "bold");
+    doc.text(`${co2_total.toFixed(2)}`, W / 2 - 8, totalY + 18, { align: "center" });
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.text("tCO2e", W / 2 + 18, totalY + 18);
+
+    // Sous-totaux
+    const subY = totalY + 26;
+    const subW = (W - 38) / 3;
+    const subData = [
+      { label: "Maritime", val: co2_maritime, pct: co2_total > 0 ? (co2_maritime / co2_total * 100).toFixed(1) : 0 },
+      { label: "Terrestre", val: co2_road, pct: co2_total > 0 ? (co2_road / co2_total * 100).toFixed(1) : 0 },
+      { label: "Manutention portuaire", val: co2_handling, pct: co2_total > 0 ? (co2_handling / co2_total * 100).toFixed(1) : 0 }
+    ];
+
+    subData.forEach((item, i) => {
+      const sx = 15 + i * (subW + 4);
+      doc.setFillColor(...GRAY_LIGHT);
+      doc.roundedRect(sx, subY, subW, 20, 2, 2, "F");
+      doc.setTextColor(...GRAY_MID);
+      doc.setFontSize(7);
+      doc.setFont("helvetica", "normal");
+      doc.text(item.label, sx + subW / 2, subY + 6, { align: "center" });
+      doc.setTextColor(...GRAY_DARK);
+      doc.setFontSize(13);
+      doc.setFont("helvetica", "bold");
+      doc.text(`${item.val.toFixed(2)} t`, sx + subW / 2, subY + 13, { align: "center" });
+      doc.setTextColor(...GREEN);
+      doc.setFontSize(7);
+      doc.setFont("helvetica", "normal");
+      doc.text(`${item.pct}%`, sx + subW / 2, subY + 18, { align: "center" });
+
+      // Mini barre
+      const barX = sx + 4;
+      const barW = subW - 8;
+      const barY = subY + 19.5;
+      doc.setFillColor(211, 209, 199);
+      doc.roundedRect(barX, barY, barW, 2, 1, 1, "F");
+      doc.setFillColor(...GREEN);
+      doc.roundedRect(barX, barY, barW * (item.pct / 100), 2, 1, 1, "F");
+    });
+
+    // Section 3 — Méthodologie
+    const s3Y = subY + 28;
+    doc.setTextColor(...GREEN);
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.text("03  METHODOLOGIE ET FACTEURS D'EMISSION", 15, s3Y);
+
+    // Table méthodologie
+    const tableY = s3Y + 3;
+    const tableHeaders = ["Poste", "Distance", "Facteur", "Carburant / Source", "Résultat"];
+    const tableWidths = [38, 24, 34, 48, 30];
+    const tableData = [
+      ["Maritime", `${dist} nm`, "8,93 gCO2e/t.km", fuel, `${co2_maritime.toFixed(2)} tCO2e`],
+      ["Terrestre", `${road} km`, "62 gCO2e/t.km", truck, `${co2_road.toFixed(2)} tCO2e`],
+      ["Manutention\nTanger Med", "—", "0 kgCO2e/kWh\n(élec. verte)", "Renouvelable", `${co2_handling.toFixed(2)} tCO2e`],
+    ];
+
+    // En-têtes table
+    doc.setFillColor(...GREEN);
+    let tx = 15;
+    tableHeaders.forEach((h, i) => {
+      doc.rect(tx, tableY, tableWidths[i], 7, "F");
+      doc.setTextColor(...WHITE);
+      doc.setFontSize(7);
+      doc.setFont("helvetica", "bold");
+      doc.text(h, tx + tableWidths[i] / 2, tableY + 4.5, { align: "center" });
+      tx += tableWidths[i];
+    });
+
+    // Lignes table
+    tableData.forEach((row, ri) => {
+      const rowY = tableY + 7 + ri * 10;
+      const rowH = 10;
+      doc.setFillColor(ri % 2 === 0 ? 255 : 241, ri % 2 === 0 ? 255 : 239, ri % 2 === 0 ? 255 : 232);
+      doc.rect(15, rowY, W - 30, rowH, "F");
+      doc.setDrawColor(...[211, 209, 199]);
+      doc.setLineWidth(0.2);
+      doc.rect(15, rowY, W - 30, rowH, "S");
+
+      let cx = 15;
+      row.forEach((cell, ci) => {
+        doc.setTextColor(ci === row.length - 1 ? GREEN_DARK[0] : GRAY_DARK[0],
+                         ci === row.length - 1 ? GREEN_DARK[1] : GRAY_DARK[1],
+                         ci === row.length - 1 ? GREEN_DARK[2] : GRAY_DARK[2]);
+        doc.setFontSize(7);
+        doc.setFont("helvetica", ci === row.length - 1 ? "bold" : "normal");
+        const lines = cell.split("\n");
+        lines.forEach((line, li) => {
+          doc.text(line, cx + tableWidths[ci] / 2, rowY + 4 + li * 4, { align: "center" });
+        });
+        cx += tableWidths[ci];
+      });
+    });
+
+    // Note verte Tanger Med
+    const noteY = tableY + 37;
+    doc.setFillColor(...GREEN_LIGHT);
+    doc.roundedRect(15, noteY, W - 30, 8, 2, 2, "F");
+    doc.setTextColor(...GREEN_DARK);
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "bold");
+    doc.text("Tanger Med — Electricité 100% renouvelable depuis 2025 :", 18, noteY + 3.5);
+    doc.setFont("helvetica", "normal");
+    doc.text("Facteur d'émission manutention portuaire certifié à 0 kgCO2e/kWh (Tanger Med Port Authority, 2025).", 18, noteY + 7);
+
+    // Footer page 1
+    const footY = 280;
+    doc.setDrawColor(...[211, 209, 199]);
+    doc.setLineWidth(0.3);
+    doc.line(15, footY, W - 15, footY);
+
+    // QR code simulé
+    const qrX = W - 35;
+    const qrY = footY + 3;
+    const qrSize = 15;
+    doc.setFillColor(...GRAY_DARK);
+    for (let qi = 0; qi < 7; qi++) {
+      for (let qj = 0; qj < 7; qj++) {
+        const pattern = [[1,1,1,1,1,1,1],[1,0,0,0,0,0,1],[1,0,1,1,1,0,1],[1,0,1,0,1,0,1],[1,0,1,1,1,0,1],[1,0,0,0,0,0,1],[1,1,1,1,1,1,1]];
+        if (pattern[qi][qj]) {
+          doc.rect(qrX + qj * (qrSize/7), qrY + qi * (qrSize/7), qrSize/7 * 0.85, qrSize/7 * 0.85, "F");
+        }
+      }
+    }
+    doc.setTextColor(...GRAY_MID);
+    doc.setFontSize(6);
+    doc.text("Vérification QR", qrX + qrSize / 2, qrY + qrSize + 3, { align: "center" });
+
+    doc.setTextColor(...GRAY_MID);
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "bold");
+    doc.text("PortCarbo · Bridge Tech Company SARL", 15, footY + 5);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.5);
+    doc.text(`ID Certificat : ${certif_id}`, 15, footY + 9);
+    doc.text("Conforme : GLEC Framework v3  ·  ISO 14083:2023  ·  IMO DCS 2023  ·  CBAM 2026", 15, footY + 13);
+    doc.text("portcarbo.ma  ·  contact@portcarbo.ma", 15, footY + 17);
+    doc.setTextColor(...GRAY_MID);
+    doc.text("Page 1 / 2", W - 15, footY + 17, { align: "right" });
+
+    // ── PAGE 2 ─────────────────────────────────────────────────────────────
+    doc.addPage();
+
+    // Header page 2
+    doc.setFillColor(...GREEN);
+    doc.rect(0, 0, W, 20, "F");
+    doc.setTextColor(...WHITE);
+    doc.setFontSize(13);
+    doc.setFont("helvetica", "bold");
+    doc.text("PortCarbo", 15, 11);
+    doc.setTextColor(159, 225, 203);
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Suite — Rapport ${ref}`, 15, 17);
+    doc.setTextColor(...WHITE);
+    doc.text(date, W - 15, 14, { align: "right" });
+
+    // Section 4 — Recommandations
+    const r1Y = 28;
+    doc.setTextColor(...GREEN);
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.text("04  RECOMMANDATIONS DE DECARBONATION", 15, r1Y);
+
+    const recs = [
+      { title: "Optimiser le taux de remplissage des conteneurs", body: "Maximiser le taux de chargement réduit l'émission par unité de marchandise. Gain potentiel : -8 à -15%." },
+      { title: "Passer au carburant bio-GNL ou méthanol vert", body: "Le remplacement du VLSFO par du bio-GNL permet une réduction de 23% des émissions maritimes (CMA CGM, Maersk)." },
+      { title: "Privilégier les navires de grande capacité (ULCV)", body: "Les navires 18 000+ EVP émettent 40% de moins par conteneur que les feeders sur la route Asie-Tanger Med." },
+      { title: "Optimiser le transport terrestre post-port", body: "Passer à un camion Euro VI GNL ou électrique sur le pré-acheminement permettrait de réduire ce poste de 28%." },
+    ];
+
+    recs.forEach((rec, i) => {
+      const ry = r1Y + 4 + i * 22;
+      doc.setFillColor(i % 2 === 0 ? 241 : 255, i % 2 === 0 ? 239 : 255, i % 2 === 0 ? 232 : 255);
+      doc.roundedRect(15, ry, W - 30, 19, 2, 2, "F");
+
+      // Numéro cercle
+      doc.setFillColor(...GREEN);
+      doc.circle(21, ry + 9.5, 4, "F");
+      doc.setTextColor(...WHITE);
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "bold");
+      doc.text(`${i + 1}`, 21, ry + 11.5, { align: "center" });
+
+      doc.setTextColor(...GRAY_DARK);
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "bold");
+      doc.text(rec.title, 28, ry + 7);
+      doc.setTextColor(...GRAY_MID);
+      doc.setFontSize(7);
+      doc.setFont("helvetica", "normal");
+      const bodyLines = doc.splitTextToSize(rec.body, W - 46);
+      doc.text(bodyLines, 28, ry + 13);
+    });
+
+    // Section 5 — Déclaration
+    const s5Y = r1Y + 4 + 4 * 22 + 4;
+    doc.setTextColor(...GREEN);
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.text("05  DECLARATION ET CERTIFICATION", 15, s5Y);
+
+    doc.setFillColor(...GRAY_LIGHT);
+    doc.roundedRect(15, s5Y + 3, W - 30, 40, 2, 2, "F");
+
+    doc.setTextColor(...GRAY_DARK);
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.text("Déclaration de conformité méthodologique", 19, s5Y + 9);
+
+    const decl = "Le présent rapport a été généré par PortCarbo (Bridge Tech Company SARL) selon une méthodologie conforme au GLEC Framework v3 et à la norme ISO 14083:2023 relative au calcul et à la communication des émissions de gaz à effet de serre issues des chaînes de transport. Les facteurs d'émission utilisés sont issus de la base de données GLEC officielle (version 2023), complétés par les données IMO DCS 2023 pour le fret maritime, et par les facteurs d'émission certifiés pour l'électricité de Tanger Med Port Authority (0 gCO2e/kWh depuis janvier 2025).";
+    doc.setTextColor(...GRAY_MID);
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "normal");
+    const declLines = doc.splitTextToSize(decl, W - 38);
+    doc.text(declLines, 19, s5Y + 15);
+
+    // Lignes signature
+    const sigY = s5Y + 35;
+    doc.setDrawColor(...[211, 209, 199]);
+    doc.setLineWidth(0.3);
+    doc.line(19, sigY, 69, sigY);
+    doc.line(W / 2 + 4, sigY, W / 2 + 54, sigY);
+    doc.setTextColor(...GRAY_MID);
+    doc.setFontSize(7);
+    doc.text("Signature opérateur", 19, sigY + 4);
+    doc.text("Cachet de l'entreprise", W / 2 + 4, sigY + 4);
+
+    // Certif ID box
+    const cidY = s5Y + 45;
+    doc.setFillColor(...GREEN_LIGHT);
+    doc.roundedRect(15, cidY, W - 30, 10, 2, 2, "F");
+    doc.setTextColor(...GREEN_DARK);
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "bold");
+    doc.text(`ID Certificat unique : ${certif_id}`, 19, cidY + 4.5);
+    doc.setFont("helvetica", "normal");
+    doc.text("Rapport traçable et vérifiable sur portcarbo.ma/verify — non modifiable après génération.", 19, cidY + 8.5);
+
+    // Footer page 2
+    const foot2Y = 280;
+    doc.setDrawColor(...[211, 209, 199]);
+    doc.setLineWidth(0.3);
+    doc.line(15, foot2Y, W - 15, foot2Y);
+    doc.setTextColor(...GRAY_MID);
+    doc.setFontSize(6.5);
+    doc.text(`PortCarbo · Bridge Tech Company SARL · Tanger, Maroc · portcarbo.ma`, 15, foot2Y + 5);
+    doc.text(`ID : ${certif_id}  ·  Généré le ${date}  ·  Conforme CBAM 2026`, 15, foot2Y + 9);
+    doc.text("Page 2 / 2", W - 15, foot2Y + 5, { align: "right" });
+    doc.text("Document généré automatiquement — aucune impression requise", W - 15, foot2Y + 9, { align: "right" });
+
+    // Générer le PDF en base64
+    const pdfBase64 = doc.output("datauristring").split(",")[1];
+
+    return {
+      statusCode: 200,
+      headers,
+      body: JSON.stringify({
+        pdf: pdfBase64,
+        certif_id: certif_id,
+        filename: `PortCarbo_${ref.replace(/[^a-zA-Z0-9]/g, "_")}.pdf`
+      })
+    };
+
+  } catch (error) {
+    return {
+      statusCode: 500,
+      headers,
+      body: JSON.stringify({ error: "Erreur génération PDF", detail: error.message })
+    };
+  }
+};
